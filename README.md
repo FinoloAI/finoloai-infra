@@ -51,7 +51,7 @@ sudo mkdir -p /opt/finolo && sudo chown deploy /opt/finolo
 
 # as deploy, in /opt/finolo (or let the Deploy workflow sync the files first)
 cp .env.example .env
-./scripts/gen-secrets.sh >> .env      # then edit DOMAIN, ACME_EMAIL; delete the empty secret lines above
+./scripts/gen-secrets.sh >> .env      # then set DOMAIN; delete the empty secret lines above
 ./scripts/deploy.sh
 ```
 
