@@ -1,0 +1,70 @@
+# Finolo AI — full stack on your machine, built from sibling checkouts:
+#
+#   FinoloAI/
+#     finoloai-app/        finoloai-dashboard/        finoloai-infra/  (you are here)
+#
+#   docker compose -f docker-compose.dev.yml up --build
+#   open http://localhost:3000   (demo portfolio enabled; no HTTPS)
+
+name: finolo-dev
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: finolo
+      POSTGRES_USER: finolo
+      POSTGRES_PASSWORD: finolo-dev
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata-dev:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U finolo -d finolo"]
+      interval: 3s
+      retries: 20
+
+  api:
+    build:
+      context: ../finoloai-app
+      args:
+        INSTALL_ML: ${INSTALL_ML:-false} # true = TensorFlow for LSTM models (large image)
+    environment: &dev-env
+      ENVIRONMENT: development
+      DATABASE_URL: postgresql+psycopg://finolo:finolo-dev@db:5432/finolo
+      JWT_SECRET: dev-only-secret-dev-only-secret-dev-only
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:-q2Wx0dJ6m0h3l1nXo4c8YdC1j0yQ6pVb3Jm2sXw4kZQ=}
+      COOKIE_SECURE: "false"
+      CORS_ORIGINS: http://localhost:3000
+      DEMO_MODE: "true"
+      PUBLIC_DATA_LAG_DAYS: ${PUBLIC_DATA_LAG_DAYS:-90}
+      RUN_WORKER_IN_API: "false"
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  worker:
+    build:
+      context: ../finoloai-app
+      args:
+        INSTALL_ML: ${INSTALL_ML:-false}
+    command: ["python", "-m", "app.worker"]
+    environment: *dev-env
+    depends_on:
+      api:
+        condition: service_healthy
+
+  web:
+    build:
+      context: ../finoloai-dashboard
+      args:
+        BACKEND_URL: http://api:8000
+    ports:
+      - "3000:3000"
+    depends_on:
+      - api
+
+volumes:
+  pgdata-dev:
